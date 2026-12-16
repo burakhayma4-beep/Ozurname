@@ -42,11 +42,6 @@
       overflow-x: hidden;
     }
 
-    .font-serif {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-    }
-
-    /* Üst Bar */
     .topbar {
       position: sticky;
       top: 0;
@@ -115,7 +110,6 @@
       border-color: var(--ink-dark);
     }
 
-    /* Hero Alanı */
     .hero {
       min-height: calc(100vh - 63px);
       background: linear-gradient(180deg, var(--bg-hero-start) 0%, var(--bg-hero-end) 100%);
@@ -270,7 +264,6 @@
       gap: 6px;
     }
 
-    /* 01 Mektup Bölümü */
     .letter-section {
       background: var(--bg-cream);
       padding: 64px 20px 80px;
@@ -405,6 +398,13 @@
       background: var(--bg-cream);
     }
 
+    .note-status {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--accent-rose);
+      min-height: 18px;
+    }
+
     .appended-notes {
       margin-top: 12px;
       display: flex;
@@ -423,7 +423,6 @@
       color: var(--ink-dark);
     }
 
-    /* 02 Pişmanlık Komisyonu (Koyu Bölüm) */
     .commission-section {
       background: var(--bg-dark);
       color: var(--ink-light);
@@ -490,7 +489,6 @@
       line-height: 1.6;
     }
 
-    /* Son Soru (Pembe Bölüm) */
     .final-section {
       background: var(--bg-pink);
       color: #fff;
@@ -604,7 +602,6 @@
 </head>
 <body>
 
-  <!-- Üst Menü -->
   <header class="topbar">
     <a href="#" class="brand">
       <span class="brand-mark">ö</span>
@@ -616,7 +613,6 @@
     </button>
   </header>
 
-  <!-- Açılış Bölümü -->
   <section class="hero">
     <div class="hero-inner">
       <div class="eyebrow">Bir Kalp &nbsp;/&nbsp; İki İnsan &nbsp;/&nbsp; Sıfır Bahane</div>
@@ -657,7 +653,6 @@
     </div>
   </section>
 
-  <!-- 01: Mektup -->
   <section id="mektup" class="letter-section">
     <div class="container">
       <div class="section-index">01 / Kalpten Gelenler</div>
@@ -703,18 +698,18 @@
               placeholder="Mektuba eklemek istediğin bir cümle yaz..."
               required
             />
-            <button type="submit" class="btn-dark" style="padding: 10px 16px; border-radius: 10px;">
-              Ekle
+            <button id="noteSubmitBtn" type="submit" class="btn-dark" style="padding: 10px 16px; border-radius: 10px;">
+              Gönder
             </button>
           </form>
 
+          <div id="noteStatus" class="note-status"></div>
           <div id="appendedNotes" class="appended-notes"></div>
         </div>
       </article>
     </div>
   </section>
 
-  <!-- 02: Pişmanlık Komisyonu -->
   <section class="commission-section">
     <div class="container">
       <div class="section-index">02 / Pişmanlık Komisyonu</div>
@@ -754,7 +749,6 @@
     </div>
   </section>
 
-  <!-- Son Soru -->
   <section class="final-section">
     <div class="watermark-heart">♥</div>
 
@@ -779,15 +773,34 @@
     </div>
   </section>
 
-  <!-- Hafif arka plan melodisi (harici dosya gerektirmez) -->
   <script>
+    const FORMSPREE_ENDPOINT = "https://formspree.io/f/maejbjgb";
+
+    async function sendNotification(payload) {
+      if (!FORMSPREE_ENDPOINT || FORMSPREE_ENDPOINT.includes("BURAYA_FORMSPREE_LINKINI_YAZ")) {
+        return false;
+      }
+      try {
+        const res = await fetch(FORMSPREE_ENDPOINT, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+        return res.ok;
+      } catch (err) {
+        return false;
+      }
+    }
+
     const musicBtn = document.getElementById('musicToggle');
     const musicLabel = document.getElementById('musicLabel');
     let audioCtx = null;
     let isPlaying = false;
     let melodyTimer = null;
 
-    // Yumuşak piyano benzeri akor döngüsü (Web Audio API - ücretsiz ve harici dosyasız)
     const notes = [261.63, 329.63, 392.00, 493.88, 440.00, 349.23, 293.66, 392.00];
     let noteIndex = 0;
 
@@ -832,45 +845,71 @@
       }
     });
 
-    // Mektuba cümle ekleme
+    // Mektuba cümle ekleme + sana mail bildirimi
     const toggleNoteBtn = document.getElementById('toggleNoteBtn');
     const noteForm = document.getElementById('noteForm');
     const noteInput = document.getElementById('noteInput');
+    const noteSubmitBtn = document.getElementById('noteSubmitBtn');
+    const noteStatus = document.getElementById('noteStatus');
     const appendedNotes = document.getElementById('appendedNotes');
 
     toggleNoteBtn.addEventListener('click', () => {
       noteForm.classList.toggle('open');
+      noteStatus.textContent = '';
       if (noteForm.classList.contains('open')) {
         noteInput.focus();
       }
     });
 
-    noteForm.addEventListener('submit', (e) => {
+    noteForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const text = noteInput.value.trim();
       if (!text) return;
+
+      noteSubmitBtn.disabled = true;
+      noteSubmitBtn.textContent = 'Gönderiliyor...';
 
       const div = document.createElement('div');
       div.className = 'appended-note-item';
       div.textContent = `“${text}”`;
       appendedNotes.appendChild(div);
 
+      const sent = await sendNotification({
+        tur: "Mektuba Eklenen Not",
+        not: text,
+        zaman: new Date().toLocaleString("tr-TR")
+      });
+
+      if (sent) {
+        noteStatus.textContent = "Notun eklendi ve Burak'a iletildi ♥";
+      } else {
+        noteStatus.textContent = "Not ekrana eklendi (bildirim için Formspree linkini eklemelisin).";
+      }
+
       noteInput.value = '';
       noteForm.classList.remove('open');
+      noteSubmitBtn.disabled = false;
+      noteSubmitBtn.textContent = 'Gönder';
     });
 
-    // Son soru butonu
+    // Son soru butonu + sana mail bildirimi
     const forgiveBtn = document.getElementById('forgiveBtn');
     const forgiveText = document.getElementById('forgiveText');
     const responseBanner = document.getElementById('responseBanner');
     let accepted = false;
 
-    forgiveBtn.addEventListener('click', () => {
+    forgiveBtn.addEventListener('click', async () => {
       accepted = !accepted;
       if (accepted) {
         forgiveBtn.classList.add('accepted');
         forgiveText.textContent = 'Kalbim yerine geldi!';
         responseBanner.textContent = 'İyi ki varsın Esra, seni çok seviyorum ♥';
+
+        await sendNotification({
+          tur: "Son Soru Butonu",
+          cevap: "Affettim seni Burak ♥",
+          zaman: new Date().toLocaleString("tr-TR")
+        });
       } else {
         forgiveBtn.classList.remove('accepted');
         forgiveText.textContent = 'Affettim seni Burak';
